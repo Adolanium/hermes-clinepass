@@ -21,7 +21,7 @@ import logging
 import urllib.request
 
 from providers import register_provider
-from providers.base import ProviderProfile, _profile_user_agent
+from providers.base import ProviderProfile
 
 logger = logging.getLogger(__name__)
 
@@ -53,6 +53,21 @@ CURATED_MODELS: tuple[str, ...] = (
 )
 
 
+def _user_agent() -> str:
+    """``hermes-cli/<version>`` through the documented helper, built per request.
+
+    Some gateways answer the default ``Python-urllib`` agent with 403.
+    ``hermes_user_agent`` is the public route (plugins/index.md); Hermes
+    releases older than 0.22.6 lack it, so fall back to the bare product name.
+    """
+    try:
+        from hermes_cli.version_info import hermes_user_agent
+
+        return hermes_user_agent()
+    except Exception:
+        return "hermes-cli"
+
+
 class ClinePassProfile(ProviderProfile):
     """ClinePass OpenAI-compat gateway with a live-recommended-models catalog."""
 
@@ -72,7 +87,7 @@ class ClinePassProfile(ProviderProfile):
 
         req = urllib.request.Request(RECOMMENDED_MODELS_URL)
         req.add_header("Accept", "application/json")
-        req.add_header("User-Agent", _profile_user_agent())
+        req.add_header("User-Agent", _user_agent())
         try:
             with open_credentialed_url(req, timeout=timeout) as resp:
                 payload = json.loads(resp.read().decode())

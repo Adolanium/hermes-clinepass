@@ -127,6 +127,23 @@ def test_fetch_models_reads_clinepass_block(profile, monkeypatch):
     # Public endpoint: the user's key must never be sent.
     assert "authorization" not in seen["headers"]
     assert seen["headers"]["accept"] == "application/json"
+    # Not the default Python-urllib agent, which some gateways refuse.
+    assert seen["headers"]["user-agent"].startswith("hermes-cli")
+
+
+def test_user_agent_uses_public_hermes_helper(monkeypatch):
+    _require_providers()
+    import clinepass as plugin
+    import hermes_cli.version_info as version_info
+
+    monkeypatch.setattr(version_info, "hermes_user_agent", lambda product="hermes-cli": f"{product}/9.9.9")
+    assert plugin._user_agent() == "hermes-cli/9.9.9"
+
+    def boom(product="hermes-cli"):
+        raise RuntimeError("no version")
+
+    monkeypatch.setattr(version_info, "hermes_user_agent", boom)
+    assert plugin._user_agent() == "hermes-cli"
 
 
 def test_fetch_models_ignores_custom_base_url(profile, monkeypatch):
