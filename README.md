@@ -56,20 +56,13 @@ Provider aliases: `clinepass`, `cline-pass`, `cline`.
 | Kimi K3 | `cline-pass/kimi-k3` |
 | GLM-5.3 | `cline-pass/glm-5.3` |
 | GLM-5.3 Flash | `cline-pass/glm-5.3-flash` |
-| GLM-5.2 | `cline-pass/glm-5.2` |
-| Kimi K2.7 Code | `cline-pass/kimi-k2.7-code` |
-| Kimi K2.6 | `cline-pass/kimi-k2.6` |
 | DeepSeek V4 Pro | `cline-pass/deepseek-v4-pro` |
-| DeepSeek V4 Flash | `cline-pass/deepseek-v4-flash` |
-| DeepSeek V4.1 Flash | `cline-pass/deepseek-v4.1-flash` |
-| MiMo-V2.5-Pro | `cline-pass/mimo-v2.5-pro` |
-| MiMo-V2.5 | `cline-pass/mimo-v2.5` |
-| MiniMax M3 | `cline-pass/minimax-m3` |
+| DeepSeek V4.1 Flash 1017 | `cline-pass/deepseek-v4.1-flash-1017` |
+| Kimi K3.1 Pro | `cline-pass/kimi-k3.1-pro` |
+| MiniMax M3.1 Flash | `cline-pass/minimax-m3.1-flash` |
 | Qwen3.8 Max | `cline-pass/qwen3.8-max` |
-| Qwen3.7 Max | `cline-pass/qwen3.7-max` |
-| Qwen3.7 Plus | `cline-pass/qwen3.7-plus` |
 
-Default auxiliary model: `cline-pass/deepseek-v4-flash`.
+Default auxiliary model: `cline-pass/deepseek-v4.1-flash-1017` (flash tier — cheap short auxiliary calls; `deepseek-v4-flash` is retired).
 
 The gateway's generic model listing omits `cline-pass/*` IDs. The plugin reads the `clinePass` and `free` blocks from [Cline's live catalog](https://api.cline.bot/api/v1/ai/cline/recommended-models), matching [Cline's ClinePass picker](https://github.com/cline/cline/blob/8eee168b80127b0c94bad849323754b5864865e7/sdk/packages/llms/src/catalog/catalog-cline-recommended.ts). Free models keep their exact gateway IDs, including `stealth/*` and `cline-free/*`; the plugin does not add a `cline-pass/` prefix. New pass and free models appear without a plugin update when Cline advertises them in those blocks.
 
@@ -81,7 +74,7 @@ Usage-billing model ids (OpenRouter-style) work on the same host and key if you 
 
 ```bash
 hermes doctor
-hermes chat -q "Reply with exactly: PING" --provider clinepass -m cline-pass/deepseek-v4-flash
+hermes chat -q "Reply with exactly: PING" --provider clinepass -m cline-pass/deepseek-v4.1-flash-1017
 ```
 
 ## Other install methods
@@ -125,12 +118,14 @@ Registers `hermes_agent.plugins` entry point `clinepass = clinepass:register`.
 <details>
 <summary>Non-streaming / titles / compaction</summary>
 
-Cline’s gateway wraps some non-streaming JSON responses. Streaming chat is fine. Hermes auxiliary work (titles, summaries, compaction) uses non-streaming calls and needs a Hermes core fix:
+Cline’s gateway nests non-streaming completions under a `data` key unless the request carries the `X-Response-Format: openai` header (see [ClinePass docs](https://docs.cline.bot/getting-started/clinepass#using-clinepass-outside-of-cline), “Using ClinePass outside of Cline”). The profile sets it via `default_headers`, so Hermes core applies it to every OpenAI client built for this provider — streaming and non-streaming alike, including the auxiliary clients used for titles, summaries, and compaction. No response patching involved.
+
+Background:
 
 - [hermes-agent#66750](https://github.com/NousResearch/hermes-agent/issues/66750)
 - [hermes-agent#66751](https://github.com/NousResearch/hermes-agent/pull/66751)
 
-This plugin still registers the provider and catalog on any recent Hermes.
+The built-in fallback table is a stable snapshot for when the live catalog request fails; the live catalog (see Models) stays the source of truth and already carries newer models.
 
 </details>
 

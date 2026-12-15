@@ -44,6 +44,7 @@ def test_identity(profile):
     assert "CLINE_API_KEY" in profile.env_vars
     assert profile.display_name == "ClinePass"
     assert profile.supports_health_check is False
+    assert profile.default_headers["X-Response-Format"] == "openai"
 
 
 def test_aliases():
@@ -59,11 +60,14 @@ def test_aliases():
 
 def test_catalog(profile):
     models = profile.fallback_models
-    assert "cline-pass/glm-5.2" in models
     assert "cline-pass/kimi-k3" in models
-    assert "cline-pass/deepseek-v4-flash" in models
+    assert "cline-pass/deepseek-v4-pro" in models
     assert all(m.startswith("cline-pass/") for m in models)
-    assert profile.default_aux_model == "cline-pass/deepseek-v4-flash"
+    # Slugs the gateway has retired (ClinePass docs, "Model deprecations").
+    for dead in ("cline-pass/glm-5.2", "cline-pass/kimi-k2.7-code",
+                 "cline-pass/kimi-k2.6", "cline-pass/deepseek-v4-flash"):
+        assert dead not in models
+    assert profile.default_aux_model == "cline-pass/deepseek-v4.1-flash-1017"
 
 
 def test_catalog_includes_newer_models(profile):
