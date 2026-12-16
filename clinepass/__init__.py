@@ -12,6 +12,12 @@ the gateway advertises its catalog at ``GET /api/v1/ai/cline/recommended-models`
 ``clinePass`` and ``free``); ``fetch_models`` returns both blocks, preserving
 their gateway IDs, and falls back to the curated ``fallback_models`` list
 on any failure.
+
+The gateway nests non-streaming completions under a ``data`` key unless the
+request carries the documented ``X-Response-Format: openai`` header (see
+ClinePass docs, "Using ClinePass outside of Cline"). The profile sends it via
+``default_headers``, so Hermes core applies it to every OpenAI client it
+builds for this provider - streaming and non-streaming alike.
 """
 
 from __future__ import annotations
@@ -34,22 +40,18 @@ RECOMMENDED_MODELS_URL = "https://api.cline.bot/api/v1/ai/cline/recommended-mode
 CATALOG_KEYS = ("clinePass", "free")
 
 # Curated fallback for the provider profile when live discovery is unavailable.
+# Snapshot of the live clinePass feed (2026-12-14) - the live catalog stays
+# the source of truth via fetch_models(); keep this list to models verified
+# on the feed, and prefer rotating entries out over keeping dead slugs.
 CURATED_MODELS: tuple[str, ...] = (
     "cline-pass/glm-5.3-flash",
     "cline-pass/glm-5.3",
-    "cline-pass/glm-5.2",
-    "cline-pass/qwen3.8-max",
-    "cline-pass/kimi-k3",
-    "cline-pass/kimi-k2.7-code",
-    "cline-pass/kimi-k2.6",
     "cline-pass/deepseek-v4-pro",
-    "cline-pass/deepseek-v4-flash",
-    "cline-pass/deepseek-v4.1-flash",
-    "cline-pass/mimo-v2.5-pro",
-    "cline-pass/mimo-v2.5",
-    "cline-pass/minimax-m3",
-    "cline-pass/qwen3.7-max",
-    "cline-pass/qwen3.7-plus",
+    "cline-pass/deepseek-v4.1-flash-1017",
+    "cline-pass/qwen3.8-max",
+    "cline-pass/kimi-k3.1-pro",
+    "cline-pass/kimi-k3",
+    "cline-pass/minimax-m3.1-flash",
 )
 
 
@@ -129,7 +131,8 @@ clinepass = ClinePassProfile(
     hostname="api.cline.bot",
     auth_type="api_key",
     supports_health_check=False,
-    default_aux_model="cline-pass/deepseek-v4-flash",
+    default_aux_model="cline-pass/deepseek-v4.1-flash-1017",
+    default_headers={"X-Response-Format": "openai"},
     fallback_models=CURATED_MODELS,
 )
 
