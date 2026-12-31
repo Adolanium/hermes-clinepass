@@ -22,12 +22,11 @@ builds for this provider - streaming and non-streaming alike.
 
 from __future__ import annotations
 
-import json
 import logging
-import urllib.request
+from dataclasses import dataclass, field
 
-from providers import register_provider
-from providers.base import ProviderProfile
+from hermes_sdk import ModelServices, Plugin, models
+from hermes_sdk.providers import ProviderProfile
 
 logger = logging.getLogger(__name__)
 
@@ -55,23 +54,12 @@ CURATED_MODELS: tuple[str, ...] = (
 )
 
 
-def _user_agent() -> str:
-    """``hermes-cli/<version>`` through the documented helper, built per request.
-
-    Some gateways answer the default ``Python-urllib`` agent with 403.
-    ``hermes_user_agent`` is the public route (plugins/index.md); Hermes
-    releases older than 0.22.6 lack it, so fall back to the bare product name.
-    """
-    try:
-        from hermes_cli.version_info import hermes_user_agent
-
-        return hermes_user_agent()
-    except Exception:
-        return "hermes-cli"
-
-
+@dataclass
 class ClinePassProfile(ProviderProfile):
     """ClinePass OpenAI-compat gateway with a live-recommended-models catalog."""
+
+    # Sent as ``hermes-cli/<version>``: some gateways answer an unknown client with 403.
+    hermes_version: str = field(default="", kw_only=True)
 
     def fetch_models(
         self,
@@ -85,14 +73,17 @@ class ClinePassProfile(ProviderProfile):
         # catalog instead. It is public, so no api_key is sent. base_url is
         # ignored on purpose: a user proxy for inference does not change
         # where the catalog lives.
-        from hermes_cli.urllib_security import open_credentialed_url
-
-        req = urllib.request.Request(RECOMMENDED_MODELS_URL)
-        req.add_header("Accept", "application/json")
-        req.add_header("User-Agent", _user_agent())
+        headers = {
+            "Accept": "application/json",
+            "User-Agent": f"hermes-cli/{self.hermes_version}" if self.hermes_version else "hermes-cli",
+        }
         try:
-            with open_credentialed_url(req, timeout=timeout) as resp:
-                payload = json.loads(resp.read().decode())
+            with models.provider_http_client(RECOMMENDED_MODELS_URL) as client:
+                response = client.get(
+                    RECOMMENDED_MODELS_URL, headers=headers, timeout=timeout, follow_redirects=True
+                )
+                response.raise_for_status()
+                payload = response.json()
         except Exception as exc:
             logger.debug("fetch_models(%s): %s", self.name, exc)
             return None
@@ -117,30 +108,31 @@ class ClinePassProfile(ProviderProfile):
         return ids
 
 
-clinepass = ClinePassProfile(
-    name="clinepass",
-    aliases=("cline-pass", "cline"),
-    env_vars=("CLINE_API_KEY", "CLINE_BASE_URL"),
-    display_name="ClinePass",
-    description=(
-        "ClinePass: curated open-weight coding models "
-        "(Kimi K3, GLM, DeepSeek, MiniMax, MiMo, Qwen)"
-    ),
-    signup_url="https://cline.bot/cline-pass",
-    base_url="https://api.cline.bot/api/v1",
-    hostname="api.cline.bot",
-    auth_type="api_key",
-    supports_health_check=False,
-    default_aux_model="cline-pass/deepseek-v4.1-flash-1017",
-    default_headers={"X-Response-Format": "openai"},
-    fallback_models=CURATED_MODELS,
-)
+def build_profile(hermes_version: str = "") -> ClinePassProfile:
+    return ClinePassProfile(
+        name="clinepass",
+        aliases=("cline-pass", "cline"),
+        env_vars=("CLINE_API_KEY", "CLINE_BASE_URL"),
+        display_name="ClinePass",
+        description=(
+            "ClinePass: curated open-weight coding models "
+            "(Kimi K3, GLM, DeepSeek, MiniMax, MiMo, Qwen)"
+        ),
+        signup_url="https://cline.bot/cline-pass",
+        base_url="https://api.cline.bot/api/v1",
+        hostname="api.cline.bot",
+        auth_type="api_key",
+        supports_health_check=False,
+        default_aux_model="cline-pass/deepseek-v4.1-flash-1017",
+        default_headers={"X-Response-Format": "openai"},
+        fallback_models=CURATED_MODELS,
+        hermes_version=hermes_version,
+    )
 
 
-def register() -> None:
-    """Entry point used by pip installs and explicit loaders."""
-    register_provider(clinepass)
+def clinepass(services: ModelServices) -> ClinePassProfile:
+    return build_profile(services.version)
 
 
-# Drop-in discovery imports this module and expects registration at import time.
-register()
+plugin = Plugin()
+plugin.model_provider(clinepass)

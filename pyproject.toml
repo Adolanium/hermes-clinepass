@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "hermes-clinepass"
-version = "1.2.5"
+version = "1.2.6"
 description = "ClinePass model-provider plugin for Hermes Agent"
 readme = "README.md"
 requires-python = ">=3.10"
@@ -18,7 +18,7 @@ classifiers = [
     "Programming Language :: Python :: 3",
     "Topic :: Scientific/Engineering :: Artificial Intelligence",
 ]
-# Hermes Agent must already be installed (provides `providers`).
+# Hermes Agent must already be installed (provides `hermes_sdk`).
 dependencies = []
 
 [project.urls]
@@ -29,7 +29,10 @@ ClinePass = "https://cline.bot/cline-pass"
 Hermes = "https://github.com/NousResearch/hermes-agent"
 
 [project.entry-points."hermes_agent.plugins"]
-clinepass = "clinepass:register"
+clinepass = "clinepass_pip:register"
+
+[tool.setuptools]
+py-modules = ["clinepass_pip"]
 
 [tool.setuptools.packages.find]
 include = ["clinepass*"]

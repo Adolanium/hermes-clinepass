@@ -1,5 +1,6 @@
 name: clinepass
 kind: model-provider
-version: 1.2.5
+version: 1.2.6
+requires_hermes: ">=1.1.0"
 description: ClinePass curated open-weight coding models (OpenAI-compatible API)
 author: Adolanium

@@ -8,6 +8,8 @@ Use [ClinePass](https://cline.bot/cline-pass) models (`cline-pass/*`) from Herme
 [![Hermes](https://img.shields.io/badge/Hermes-plugin-6f42c1)](https://github.com/NousResearch/hermes-agent)
 [![Python](https://img.shields.io/badge/python-3.10%2B-3776ab)](https://www.python.org/)
 
+Requires Hermes 1.1.0 or later.
+
 ## Quick start
 
 ### 1. Install
@@ -109,7 +111,7 @@ cd hermes-clinepass
 pip install .
 ```
 
-Registers `hermes_agent.plugins` entry point `clinepass = clinepass:register`.
+Registers `hermes_agent.plugins` entry point `clinepass = clinepass_pip:register`.
 
 </details>
 
