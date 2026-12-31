@@ -9,8 +9,6 @@ ROOT = Path(__file__).resolve().parents[1]
 
 PROBE = r'''
 import copy
-import io
-import json
 import os
 from pathlib import Path
 import shutil
@@ -33,6 +31,17 @@ with tempfile.TemporaryDirectory(prefix="clinepass-catalog-") as temp:
 
     socket.socket.connect = offline
     socket.socket.connect_ex = offline
+    import httpx
+    from hermes_sdk import models as sdk_models
+
+    def feed(answer):
+        """Send the live catalog request to ``answer`` instead of the network."""
+        sdk_models.provider_http_client = lambda url: httpx.Client(transport=httpx.MockTransport(answer))
+
+    def unreachable(request):
+        raise httpx.ConnectError("network disabled in catalog regression test", request=request)
+
+    feed(unreachable)
     import providers
     original_list = providers.list_providers
     if order == "providers":
@@ -45,6 +54,8 @@ with tempfile.TemporaryDirectory(prefix="clinepass-catalog-") as temp:
 
     profile = providers.get_provider_profile("clinepass")
     assert profile is not None
+    for alias in ("cline-pass", "cline"):
+        assert providers.get_provider_profile(alias) is profile
     assert models._PROVIDER_MODELS is models_catalog_static._PROVIDER_MODELS
     assert providers.list_providers is original_list, "plugin replaced provider discovery"
     original_catalog = copy.deepcopy(models_catalog_static._PROVIDER_MODELS)
@@ -59,31 +70,27 @@ with tempfile.TemporaryDirectory(prefix="clinepass-catalog-") as temp:
             assert accepted(model), model
         assert not accepted("cline-pass/nonexistent-test-model")
     elif scenario == "free":
-        from hermes_cli import urllib_security
         free = "stealth/pixel-canary"
         assert not accepted(free)
-        urllib_security.open_credentialed_url = lambda *args, **kwargs: io.BytesIO(
-            json.dumps({
-                "clinePass": [{"id": "cline-pass/kimi-k3"}],
-                "free": [{"id": free}],
-            }).encode())
+        feed(lambda request: httpx.Response(200, json={
+            "clinePass": [{"id": "cline-pass/kimi-k3"}],
+            "free": [{"id": free}],
+        }))
         picker = models.probe_profile_catalog("clinepass", profile, "test-only", profile.base_url)
         assert free in picker, "free feed entry is missing from the Hermes picker"
         assert accepted(free), "picker entry cannot be selected with /model"
-        urllib_security.open_credentialed_url = offline
+        feed(unreachable)
         assert profile.fetch_models(api_key="test-only") is None
         assert models.provider_model_ids("clinepass") == list(profile.fallback_models)
         assert not accepted(free), "unavailable free models must not persist in the static catalog"
         assert not accepted("stealth/nonexistent-test-model")
     else:
-        from hermes_cli import urllib_security
         future = "cline-pass/new-model-from-feed"
         assert not accepted(future)
-        urllib_security.open_credentialed_url = lambda *args, **kwargs: io.BytesIO(
-            json.dumps({"clinePass": [{"id": future}]}).encode())
+        feed(lambda request: httpx.Response(200, json={"clinePass": [{"id": future}]}))
         assert future in profile.fetch_models(api_key="test-only")
         assert accepted(future)
-        urllib_security.open_credentialed_url = offline
+        feed(unreachable)
         assert profile.fetch_models(api_key="test-only") is None
         assert models.provider_model_ids("clinepass") == list(profile.fallback_models)
         assert not accepted(future), "live models must not persist in the static catalog"
@@ -95,7 +102,7 @@ with tempfile.TemporaryDirectory(prefix="clinepass-catalog-") as temp:
 
 
 def run_probe(order, scenario):
-    pytest.importorskip('providers')
+    pytest.importorskip('hermes_sdk')
     result = subprocess.run(
         [sys.executable, '-c', PROBE, str(ROOT), order, scenario],
         capture_output=True, text=True, timeout=60,
